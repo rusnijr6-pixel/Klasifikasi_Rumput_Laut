@@ -1,0 +1,82 @@
+:root {
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --bg: #f0fdfa;
+    --card: #ffffff;
+    --text: #1e293b;
+}
+* { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body {
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.container {
+    max-width: 500px;
+    width: 100%;
+    background: var(--card);
+    padding: 24px;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    text-align: center;
+}
+h1 { font-size: 1.4rem; color: var(--primary); margin-bottom: 5px; }
+p.subtitle { font-size: 0.85rem; color: #64748b; margin-top: 0; margin-bottom: 20px; }
+
+.camera-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: #0f172a;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+video, canvas#snapshot {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+#snapshot { display: none; }
+
+.btn-group {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 20px;
+}
+button {
+    background-color: var(--primary);
+    color: white;
+    border: none;
+    padding: 12px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+    flex: 1;
+}
+button:hover { background-color: var(--primary-dark); }
+button:disabled { background-color: #94a3b8; cursor: not-allowed; }
+button.secondary { background-color: #0284c7; }
+button.secondary:hover { background-color: #0369a1; }
+
+.result-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 15px;
+    text-align: left;
+}
+.result-title { font-size: 0.8rem; text-transform: uppercase; color: #64748b; font-weight: bold; }
+.result-value { font-size: 1.3rem; font-weight: bold; color: var(--primary); margin: 5px 0; }
+.result-desc { font-size: 0.85rem; color: #475569; line-height: 1.4; }
+.bar-container { background: #e2e8f0; height: 8px; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s; }

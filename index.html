@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SeaweedAI - Identifikasi Jenis Rumput Laut</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <style>
+        :root {
+            --primary: #0284c7;
+            --primary-dark: #0369a1;
+            --teal: #0d9488;
+            --surface: rgba(255, 255, 255, 0.96);
+            --text-main: #0f172a;
+            --text-muted: #475569;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: 
+                linear-gradient(180deg, rgba(2, 132, 199, 0.55) 0%, rgba(15, 23, 42, 0.75) 100%),
+                url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1400&q=80') center/cover no-repeat fixed;
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+
+        .app-wrapper {
+            max-width: 580px;
+            width: 100%;
+            background: var(--surface);
+            backdrop-filter: blur(10px);
+            border-radius: 22px;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        /* ================= HALAMAN 1: LANDING / PENGENALAN ================= */
+        .hero-header {
+            position: relative;
+            background: 
+                linear-gradient(to bottom, rgba(3, 105, 161, 0.45), rgba(15, 23, 42, 0.85)),
+                url('https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1000&q=80') center/cover no-repeat;
+            color: white;
+            padding: 36px 24px 30px 24px;
+            text-align: center;
+        }
+        .badge-top {
+            display: inline-block;
+            background: rgba(14, 165, 233, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(4px);
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.74rem;
+            letter-spacing: 0.6px;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        .hero-header h1 {
+            margin: 0 0 8px 0;
+            font-size: 1.7rem;
+            line-height: 1.25;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+        .hero-header p {
+            margin: 0;
+            font-size: 0.92rem;
+            color: #e0f2fe;
+        }
+        .landing-body { padding: 24px; }
+        .section-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .section-box h3 {
+            margin: 0 0 8px 0;
+            font-size: 1.02rem;
+            color: var(--primary-dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .section-box p {
+            margin: 0;
+            font-size: 0.88rem;
+            color: var(--text-muted);
+            line-height: 1.55;
+        }
+
+        .jenis-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 14px;
+        }
+        .jenis-card {
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.04);
+        }
+        .jenis-img-wrapper {
+            position: relative;
+            width: 100%;
+            height: 115px;
+            background: #0c4a6e;
+        }
+        .jenis-img-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .jenis-tag {
+            position: absolute;
+            bottom: 6px;
+            left: 8px;
+            background: rgba(15, 23, 42, 0.75);
+            color: #fff;
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+        .jenis-content { padding: 10px 12px; }
+        .jenis-content strong {
+            display: block;
+            color: var(--primary-dark);
+            font-size: 0.92rem;
+            margin-bottom: 4px;
+        }
+        .jenis-content span {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+            display: block;
+        }
+        .feature-list {
+            margin: 8px 0 0 0;
+            padding-left: 18px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+        .threshold-pill {
+            display: inline-block;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+        }
+        .btn-cta {
+            width: 100%;
+            background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(2, 132, 199, 0.35);
+            margin-top: 6px;
+        }
+
+        /* ================= HALAMAN 2: KAMERA & IDENTIFIKASI ================= */
+        #scannerPage {
+            display: none;
+            padding: 24px;
+        }
+        .top-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .btn-back {
+            background: #e0f2fe;
+            color: #0369a1;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .camera-box {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #0f172a;
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #bae6fd;
+        }
+        video, canvas#snapshot {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #0f172a;
+        }
+        #snapshot { display: none; }
+
+        /* Kotak Panduan Fokus Tengah */
+        .focus-guide {
+            position: absolute;
+            width: 68%;
+            height: 68%;
+            border: 2px dashed rgba(56, 189, 248, 0.85);
+            border-radius: 14px;
+            box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.32);
+            pointer-events: none;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 8px;
+        }
+        .focus-guide span {
+            background: rgba(15, 23, 42, 0.78);
+            color: #e0f2fe;
+            font-size: 0.7rem;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .btn-action {
+            background-color: var(--teal);
+            color: white;
+            border: none;
+            padding: 11px 12px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-action:hover { opacity: 0.92; }
+        .btn-action:disabled { background-color: #94a3b8; cursor: not-allowed; }
+        .btn-capture { background-color: var(--primary); }
+        .btn-upload { background-color: #4f46e5; grid-column: span 2; }
+        .btn-save { 
+            background-color: #059669; 
+            grid-column: span 2; 
+            display: none;
+        }
+
+        .threshold-box {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            font-size: 0.82rem;
+            color: #334155;
+            line-height: 1.45;
+        }
+        .threshold-header {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 4px;
+        }
+
+        .result-card {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 12px;
+            padding: 16px;
+            transition: opacity 0.25s ease, background-color 0.3s ease;
+        }
+        .result-card.error-mode {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+        .header-hasil {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        .badge-kondisi {
+            background: #0284c7;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.76rem;
+            font-weight: bold;
+        }
+        .result-value { font-size: 1.25rem; font-weight: bold; color: var(--primary-dark); }
+        
+        .bar-wrapper {
+            position: relative;
+            margin: 12px 0 16px 0;
+        }
+        .bar-container {
+            background: #cbd5e1;
+            height: 10px;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            background: var(--teal);
+            width: 0%;
+            transition: width 0.35s ease;
+        }
+        .threshold-marker {
+            position: absolute;
+            left: 75%;
+            top: -4px;
+            bottom: -4px;
+            width: 2px;
+            background: #dc2626;
+        }
+        .threshold-label {
+            position: absolute;
+            left: 75%;
+            top: 12px;
+            transform: translateX(-50%);
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #dc2626;
+            white-space: nowrap;
+        }
+
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+            margin-top: 10px;
+        }
+        .info-table th, .info-table td {
+            border-bottom: 1px solid #cbd5e1;
+            padding: 8px 4px;
+            text-align: left;
+            vertical-align: top;
+        }
+        .info-table th { width: 35%; color: #0369a1; }
+        .info-table td { color: #1e293b; line-height: 1.45; }
+        .info-table tr:last-child th, .info-table tr:last-child td { border-bottom: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+    <!-- ==================== HALAMAN 1: PENGENALAN & KEGUNAAN ==================== -->
+    <div id="landingPage">
+        <div class="hero-header">
+            <span class="badge-top">KECERDASAN BUATAN • SUMBER DAYA HAYATI LAUT</span>
+            <h1>Identifikasi Jenis Rumput Laut</h1>
+            <p>Klasifikasi Visual Cottonii & Spinosum Secara Langsung</p>
+        </div>
+
+        <div class="landing-body">
+            <div class="section-box">
+                <h3>🌊 Mengenal Rumput Laut</h3>
+                <p>
+                    Rumput laut merupakan komoditas perairan bernilai ekonomi tinggi dengan struktur tubuh berupa <b>talus</b>. 
+                    Aplikasi ini mengenali dua jenis utama dalam kondisi <b>basah</b> maupun <b>kering</b>:
+                </p>
+                
+                <div class="jenis-grid">
+                    <div class="jenis-card">
+                        <div class="jenis-img-wrapper">
+                            <img src="Rumput Laut/cottonii.jpg" onerror="this.src='https://images.unsplash.com/photo-1583212292454-1fe6229603b7?auto=format&fit=crop&w=600&q=80'" alt="Rumput Laut Cottonii">
+                            <span class="jenis-tag">Talus Tebal</span>
+                        </div>
+                        <div class="jenis-content">
+                            <strong>1. Cottonii</strong>
+                            <span>Memiliki talus bercabang dengan ukuran cabang relatif tebal, licin saat basah, dan kaku saat kering.</span>
+                        </div>
+                    </div>
+
+                    <div class="jenis-card">
+                        <div class="jenis-img-wrapper">
+                            <img src="Rumput Laut/spinosum.jpg" onerror="this.src='https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=600&q=80'" alt="Rumput Laut Spinosum">
+                            <span class="jenis-tag">Cabang Runcing</span>
+                        </div>
+                        <div class="jenis-content">
+                            <strong>2. Spinosum</strong>
+                            <span>Memiliki pola percabangan talus yang tampak lebih runcing/berduri dan lebih rapuh saat kering.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section-box">
+                <h3>🎯 Kegunaan & Aturan Deteksi AI</h3>
+                <ul class="feature-list">
+                    <li><b>Kamera & Galeri:</b> Memindai sampel secara langsung via kamera maupun unggah foto dari galeri.</li>
+                    <li><b>Fokus Tengah Otomatis:</b> Sistem memotong area tengah gambar secara otomatis untuk meminimalkan gangguan latar belakang.</li>
+                    <li><b>Batas Keyakinan (Threshold) <span class="threshold-pill">≥ 75.0%</span>:</b> Objek diakui sebagai sampel valid jika kecocokan AI mencapai <b>75% ke atas</b>.</li>
+                </ul>
+            </div>
+
+            <button class="btn-cta" onclick="bukaHalamanKamera()">
+                Mulai Identifikasi Objek ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== HALAMAN 2: PEMINDAIAN KAMERA & GALERI ==================== -->
+    <div id="scannerPage">
+        <div class="top-nav">
+            <button class="btn-back" onclick="kembaliKeBeranda()">← Beranda</button>
+            <span style="font-weight: 700; color: var(--primary-dark); font-size: 0.95rem;">Pemindai Rumput Laut</span>
+        </div>
+
+        <div class="camera-box">
+            <video id="webcam" autoplay playsinline></video>
+            <canvas id="snapshot"></canvas>
+            <div class="focus-guide" id="focusGuide">
+                <span>Posisikan Sampel di Dalam Kotak</span>
+            </div>
+        </div>
+
+        <input type="file" id="fileInput" accept="image/*" style="display: none;" onchange="handleGalleryUpload(event)">
+
+        <div class="btn-group">
+            <button id="btnStart" class="btn-action" onclick="initCamera()">📷 Aktifkan Kamera</button>
+            <button id="btnCapture" class="btn-action btn-capture" onclick="prosesTombolUtama()" disabled>📸 Foto & Analisis</button>
+            <button id="btnUpload" class="btn-action btn-upload" onclick="document.getElementById('fileInput').click()">📁 Pilih Foto dari Galeri</button>
+            <button id="btnSave" class="btn-action btn-save" onclick="simpanHasilFoto()">💾 Simpan Foto Berlabel</button>
+        </div>
+
+        <div class="threshold-box">
+            <div class="threshold-header">
+                <span>📏 Standar Batas Keyakinan (Threshold)</span>
+                <span style="color: #0284c7;">Minimal 75.0%</span>
+            </div>
+            <div>
+                • <b>Skor ≥ 75.0%:</b> Valid sebagai sampel <i>Cottonii</i> atau <i>Spinosum</i>.<br>
+                • <b>Skor &lt; 75.0%:</b> Ditolak (Objek lain / posisi sampel kurang fokus).
+            </div>
+        </div>
+
+        <div class="result-card" id="resultCard">
+            <div class="header-hasil">
+                <span style="font-size: 0.75rem; font-weight: bold; color: #475569;">HASIL KLASIFIKASI AI</span>
+                <span class="badge-kondisi" id="badgeKondisi">Menunggu</span>
+            </div>
+            <div class="result-value" id="hasilJenis">Siap Memindai Objek</div>
+            
+            <div class="bar-wrapper">
+                <div class="bar-container">
+                    <div class="bar-fill" id="confidenceBar"></div>
+                </div>
+                <div class="threshold-marker" title="Batas Minimal 75%"></div>
+                <span class="threshold-label">Batas 75%</span>
+            </div>
+
+            <table class="info-table">
+                <tr>
+                    <th id="labelBaris1">Jenis Rumput Laut</th>
+                    <td id="detailJenis">-</td>
+                </tr>
+                <tr>
+                    <th id="labelBaris2">Model / Kondisi</th>
+                    <td id="detailKondisi">-</td>
+                </tr>
+                <tr>
+                    <th id="labelBaris3">Evaluasi Keyakinan</th>
+                    <td id="detailKeyakinan">Belum ada pemindaian dilakukan.</td>
+                </tr>
+                <tr>
+                    <th id="labelBaris4">Karakteristik Visual</th>
+                    <td id="detailKarakteristik">Arahkan kamera ke sampel di dalam kotak panduan atau klik <b>Pilih Foto dari Galeri</b>.</td>
+                </tr>
+                <tr>
+                    <th id="labelBaris5">Manfaat / Saran</th>
+                    <td id="detailManfaat">-</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // URL Model Teachable Machine Anda
+    const MODEL_URL = "https://teachablemachine.withgoogle.com/models/53RTkPHbC/";
+
+    // Batas minimal keyakinan AI (0.75 = 75% agar adaptif untuk berbagai kamera)
+    const BATAS_AKURASI_MINIMAL = 0.75;
+
+    let model, webcamStream;
+    let modeSumber = "kamera";
+    let labelTerakhirUntukSimpan = "";
+    let statusValidUntukSimpan = false;
+
+    const databaseRumputLaut = {
+        "Cottonii Basah": {
+            jenis: "Eucheuma cottonii (Cottonii)",
+            kondisi: "Basah (Segar)",
+            karakteristik: "• <b>Bentuk Talus:</b> Bercabang dengan ketebalan cabang relatif tebal.<br>• <b>Tekstur & Ukuran:</b> Tampak segar, lunak, licin, dan lentur karena kandungan air masih tinggi.<br>• <b>Warna:</b> Cerah alami sesuai kondisi sampel perairan.",
+            manfaat: "Bahan baku utama industri pangan, farmasi, kosmetik, serta penghasil karaginan."
+        },
+        "Cottonii Kering": {
+            jenis: "Eucheuma cottonii (Cottonii)",
+            kondisi: "Kering (Pasca-pengeringan)",
+            karakteristik: "• <b>Bentuk Talus:</b> Cabang tebal yang mengalami penyusutan ukuran akibat berkurangnya kadar air.<br>• <b>Tekstur:</b> Berubah menjadi keras, kaku, dan permukaan lebih kasar.<br>• <b>Warna:</b> Cenderung lebih gelap atau muncul bercak putih kristal garam.",
+            manfaat: "Bahan baku siap olah/ekspor untuk industri pengolahan pangan, farmasi, kosmetik, dan bahan pengental."
+        },
+        "Spinosum Basah": {
+            jenis: "Eucheuma spinosum (Spinosum)",
+            kondisi: "Basah (Segar)",
+            karakteristik: "• <b>Bentuk Talus:</b> Memiliki pola percabangan yang tampak lebih runcing atau berduri dibandingkan Cottonii.<br>• <b>Tekstur & Ukuran:</b> Segar, lentur, lunak, dan mengandung kadar air tinggi.<br>• <b>Warna:</b> Tampak cerah segar sesuai lingkungan tumbuhnya.",
+            manfaat: "Dimanfaatkan dalam kegiatan budidaya dan bahan baku industri pangan, farmasi, serta kosmetik."
+        },
+        "Spinosum Kering": {
+            jenis: "Eucheuma spinosum (Spinosum)",
+            kondisi: "Kering (Pasca-pengeringan)",
+            karakteristik: "• <b>Bentuk Talus:</b> Percabangan runcing/berduri tampak menyusut dan mengecil.<br>• <b>Tekstur:</b> Sangat kaku, kering, dan jauh lebih rapuh dibandingkan kondisi basah.<br>• <b>Warna:</b> Mengalami perubahan warna menjadi lebih pekat atau kusam akibat pengeringan.",
+            manfaat: "Bahan baku industri pengolahan komoditas perairan (pangan, kosmetik, dan farmasi) dengan daya simpan tinggi."
+        }
+    };
+
+    async function muatModelJikaBelum() {
+        if (!model) {
+            document.getElementById("hasilJenis").innerText = "Memuat Otak AI...";
+            model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+        }
+    }
+
+    function bukaHalamanKamera() {
+        document.getElementById("landingPage").style.display = "none";
+        document.getElementById("scannerPage").style.display = "block";
+        initCamera();
+    }
+
+    function kembaliKeBeranda() {
+        if (webcamStream) {
+            webcamStream.getTracks().forEach(track => track.stop());
+        }
+        document.getElementById("scannerPage").style.display = "none";
+        document.getElementById("landingPage").style.display = "block";
+    }
+
+    async function initCamera() {
+        const video = document.getElementById("webcam");
+        const canvas = document.getElementById("snapshot");
+        const btnCapture = document.getElementById("btnCapture");
+        const focusGuide = document.getElementById("focusGuide");
+
+        modeSumber = "kamera";
+        document.getElementById("btnSave").style.display = "none";
+        canvas.style.display = "none";
+        video.style.display = "block";
+        focusGuide.style.display = "flex";
+        btnCapture.innerText = "📸 Foto & Analisis";
+
+        try {
+            document.getElementById("hasilJenis").innerText = "Menyiapkan AI & kamera...";
+            await muatModelJikaBelum();
+
+            if (!webcamStream || !webcamStream.active) {
+                webcamStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "environment" },
+                    audio: false
+                });
+            }
+            video.srcObject = webcamStream;
+
+            btnCapture.disabled = false;
+            document.getElementById("btnStart").innerText = "📷 Kamera Aktif";
+            document.getElementById("hasilJenis").innerText = "Arahkan ke Rumput Laut";
+            document.getElementById("hasilJenis").style.color = "#0369a1";
+            document.getElementById("badgeKondisi").innerText = "Live Kamera";
+            document.getElementById("badgeKondisi").style.background = "#0284c7";
+            document.getElementById("resultCard").classList.remove("error-mode");
+        } catch (err) {
+            document.getElementById("hasilJenis").innerText = "Silakan Pilih Foto Galeri";
+            console.warn("Kamera tidak aktif atau internet bermasalah.", err);
+        }
+    }
+
+    // 1. Proses Upload Foto dari Galeri
+    function handleGalleryUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        if (webcamStream) {
+            webcamStream.getTracks().forEach(track => track.stop());
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = async function() {
+                const video = document.getElementById("webcam");
+                const canvas = document.getElementById("snapshot");
+                const ctx = canvas.getContext("2d");
+                const btnCapture = document.getElementById("btnCapture");
+
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                video.style.display = "none";
+                canvas.style.display = "block";
+                document.getElementById("focusGuide").style.display = "none";
+                
+                modeSumber = "galeri";
+                document.getElementById("btnStart").innerText = "📷 Beralih ke Kamera";
+                btnCapture.disabled = false;
+                btnCapture.innerText = "🔍 Analisis Ulang Galeri";
+
+                await jalankanAnalisisCanvas(canvas, ctx);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+        event.target.value = "";
+    }
+
+    // 2. Fungsi Tombol Biru Kanan
+    async function prosesTombolUtama() {
+        const video = document.getElementById("webcam");
+        const canvas = document.getElementById("snapshot");
+        const ctx = canvas.getContext("2d");
+        const btnCapture = document.getElementById("btnCapture");
+
+        if (modeSumber === "kamera") {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            video.style.display = "none";
+            canvas.style.display = "block";
+            document.getElementById("focusGuide").style.display = "none";
+            document.getElementById("btnStart").innerText = "🔄 Foto Ulang Kamera";
+        }
+
+        btnCapture.disabled = true;
+        const teksAsli = btnCapture.innerText;
+        btnCapture.innerText = "⏳ Memproses...";
+        document.getElementById("resultCard").style.opacity = "0.45";
+
+        setTimeout(async () => {
+            await jalankanAnalisisCanvas(canvas, ctx);
+            document.getElementById("resultCard").style.opacity = "1";
+            btnCapture.disabled = false;
+            btnCapture.innerText = teksAsli;
+        }, 300);
+    }
+
+    function cekApakahLayarKosong(ctx, w, h) {
+        const imgData = ctx.getImageData(w * 0.2, h * 0.2, w * 0.6, h * 0.6).data;
+        let totalWarna = 0;
+        let warnaList = [];
+
+        for (let i = 0; i < imgData.length; i += 16) {
+            const rataPiksel = (imgData[i] + imgData[i+1] + imgData[i+2]) / 3;
+            totalWarna += rataPiksel;
+            warnaList.push(rataPiksel);
+        }
+
+        const rataKeseluruhan = totalWarna / warnaList.length;
+        let selisihTotal = 0;
+        for (let val of warnaList) {
+            selisihTotal += Math.abs(val - rataKeseluruhan);
+        }
+        return (selisihTotal / warnaList.length) < 14;
+    }
+
+    // 3. Fungsi Inti Klasifikasi AI dengan Auto Center-Crop
+    async function jalankanAnalisisCanvas(canvas, ctx) {
+        try {
+            await muatModelJikaBelum();
+        } catch (e) {
+            tampilkanObjekBukanSampel(
+                "Gagal Memuat Model AI",
+                "Koneksi Error",
+                "0.0",
+                "Model AI gagal diunduh dari server Teachable Machine.",
+                "Pastikan perangkat Anda terhubung ke internet lalu muat ulang halaman."
+            );
+            return;
+        }
+
+        document.getElementById("hasilJenis").innerText = "Sedang menganalisis foto...";
+
+        if (cekApakahLayarKosong(ctx, canvas.width, canvas.height)) {
+            tampilkanObjekBukanSampel(
+                "Tidak Ada Sampel Terdeteksi",
+                "Layar Kosong",
+                "0.0",
+                "Skor Keyakinan <b>0.0%</b> (Di bawah batas minimal <b>75.0%</b>) karena gambar hanya berisi latar polos tanpa objek.",
+                "Gunakan foto sampel <b>Cottonii</b> atau <b>Spinosum</b> yang jelas lalu ulangi pemindaian."
+            );
+            return;
+        }
+
+        if (model) {
+            // Pemotongan otomatis 75% area tengah untuk mengurangi gangguan latar belakang
+            const cropCanvas = document.createElement("canvas");
+            const cropCtx = cropCanvas.getContext("2d");
+            const ukuranPotong = Math.min(canvas.width, canvas.height) * 0.75;
+            const startX = (canvas.width - ukuranPotong) / 2;
+            const startY = (canvas.height - ukuranPotong) / 2;
+
+            cropCanvas.width = 224;
+            cropCanvas.height = 224;
+            cropCtx.drawImage(canvas, startX, startY, ukuranPotong, ukuranPotong, 0, 0, 224, 224);
+
+            const predictions = await model.predict(cropCanvas);
+            predictions.sort((a, b) => b.probability - a.probability);
+            
+            const terbaik = predictions[0];
+            const kedua = predictions[1];
+            const persen = (terbaik.probability * 100).toFixed(1);
+            const selisihSkor = terbaik.probability - kedua.probability;
+            const namaKelasLower = terbaik.className.toLowerCase();
+
+            if (namaKelasLower.includes("bukan") || namaKelasLower.includes("other") || namaKelasLower.includes("lain")) {
+                tampilkanObjekBukanSampel(
+                    "Objek Bukan Sampel Rumput Laut",
+                    "Ditolak AI",
+                    persen,
+                    `Teridentifikasi sebagai <b>Bukan Rumput Laut</b> dengan keyakinan <b>${persen}%</b>.`,
+                    "Gambar yang dianalisis adalah benda lain di luar model sampel <i>Cottonii</i> maupun <i>Spinosum</i>."
+                );
+            } else if (terbaik.probability < BATAS_AKURASI_MINIMAL || selisihSkor < 0.35) {
+                tampilkanObjekBukanSampel(
+                    "Objek Tidak Sesuai Model",
+                    "Di Bawah Batas 75%",
+                    persen,
+                    `Tingkat kecocokan tertinggi hanya <b>${persen}%</b> (tidak memenuhi syarat batas minimal <b>75.0%</b>).`,
+                    "Objek pada gambar bukan merupakan sampel rumput laut yang valid, atau posisi sampel kurang terpusat."
+                );
+            } else {
+                tampilkanDataLengkap(terbaik.className, persen);
+            }
+        }
+    }
+
+    function tampilkanDataLengkap(namaKelas, persen) {
+        const data = databaseRumputLaut[namaKelas];
+        const elCard = document.getElementById("resultCard");
+        const elHasil = document.getElementById("hasilJenis");
+        const elBadge = document.getElementById("badgeKondisi");
+        const elBar = document.getElementById("confidenceBar");
+
+        elCard.classList.remove("error-mode");
+        elHasil.innerText = `${namaKelas} (${persen}%)`;
+        elHasil.style.color = "#0369a1";
+        elBar.style.width = `${persen}%`;
+        elBar.style.background = "#0d9488";
+
+        document.getElementById("labelBaris1").innerText = "Jenis Rumput Laut";
+        document.getElementById("labelBaris2").innerText = "Model / Kondisi";
+        document.getElementById("labelBaris3").innerText = "Evaluasi Keyakinan";
+        document.getElementById("labelBaris4").innerText = "Karakteristik Visual";
+        document.getElementById("labelBaris5").innerText = "Manfaat";
+
+        document.getElementById("detailKeyakinan").innerHTML = 
+            `<span style="color:#0f766e; font-weight:600;">✅ Lolos Validasi (${persen}% ≥ 75.0%)</span> — Objek sesuai dengan model sampel rumput laut.`;
+
+        if (data) {
+            elBadge.innerText = data.kondisi;
+            elBadge.style.background = "#0284c7";
+            document.getElementById("detailJenis").innerText = data.jenis;
+            document.getElementById("detailKondisi").innerText = data.kondisi;
+            document.getElementById("detailKarakteristik").innerHTML = data.karakteristik;
+            document.getElementById("detailManfaat").innerText = data.manfaat;
+        }
+
+        labelTerakhirUntukSimpan = `${namaKelas} (${persen}%)`;
+        statusValidUntukSimpan = true;
+        document.getElementById("btnSave").style.display = "flex";
+    }
+
+    function tampilkanObjekBukanSampel(judul, badge, persen, infoBatas, keteranganLengkap) {
+        const elCard = document.getElementById("resultCard");
+        const elHasil = document.getElementById("hasilJenis");
+        const elBadge = document.getElementById("badgeKondisi");
+        const elBar = document.getElementById("confidenceBar");
+
+        elCard.classList.add("error-mode");
+        elHasil.innerText = `⚠️ ${judul}`;
+        elHasil.style.color = "#dc2626";
+        elBar.style.width = `${persen}%`;
+        elBar.style.background = "#ef4444";
+
+        elBadge.innerText = badge;
+        elBadge.style.background = "#dc2626";
+
+        document.getElementById("labelBaris1").innerText = "Status Objek";
+        document.getElementById("labelBaris2").innerText = "Kesesuaian Model";
+        document.getElementById("labelBaris3").innerText = "Evaluasi Keyakinan";
+        document.getElementById("labelBaris4").innerText = "Keterangan Deteksi";
+        document.getElementById("labelBaris5").innerText = "Tindakan";
+
+        document.getElementById("detailJenis").innerHTML = `<b style="color:#dc2626;">Bukan Sampel Rumput Laut</b>`;
+        document.getElementById("detailKondisi").innerText = "Tidak Memenuhi Kriteria Model";
+        document.getElementById("detailKeyakinan").innerHTML = `<span style="color:#b91c1c;">❌ ${infoBatas}</span>`;
+        document.getElementById("detailKarakteristik").innerHTML = keteranganLengkap;
+        document.getElementById("detailManfaat").innerText = "Posisikan sampel rumput laut Cottonii atau Spinosum tepat di tengah kotak panduan dengan cahaya cukup.";
+
+        labelTerakhirUntukSimpan = `${judul} (${persen}%)`;
+        statusValidUntukSimpan = false;
+        document.getElementById("btnSave").style.display = "flex";
+    }
+
+    // 4. Fungsi Simpan Foto Berlabel
+    function simpanHasilFoto() {
+        const sourceCanvas = document.getElementById("snapshot");
+        const exportCanvas = document.createElement("canvas");
+        const ctx = exportCanvas.getContext("2d");
+
+        const w = sourceCanvas.width;
+        const h = sourceCanvas.height;
+        const tinggiBanner = Math.max(60, Math.round(h * 0.12));
+
+        exportCanvas.width = w;
+        exportCanvas.height = h + tinggiBanner;
+
+        ctx.drawImage(sourceCanvas, 0, 0, w, h);
+
+        ctx.fillStyle = statusValidUntukSimpan ? "#0f766e" : "#dc2626";
+        ctx.fillRect(0, h, w, tinggiBanner);
+
+        const fontSize = Math.max(18, Math.round(tinggiBanner * 0.42));
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`Hasil AI: ${labelTerakhirUntukSimpan}`, w / 2, h + (tinggiBanner / 2));
+
+        const link = document.createElement("a");
+        const namaFileBersih = labelTerakhirUntukSimpan.replace(/[^a-zA-Z0-9]/g, "_");
+        link.download = `Dokumentasi_${namaFileBersih}.jpg`;
+        link.href = exportCanvas.toDataURL("image/jpeg", 0.92);
+        link.click();
+    }
+</script>
+
+</body>
+</html>
